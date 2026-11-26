@@ -1,0 +1,50 @@
+name: Rasad channel test
+on:
+  push:
+    paths:
+      - '.github/workflows/rasad.yml'
+      - 'Rasad-PHP-MySQL-v2-fixed.zip'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Public channel platform
+        type: choice
+        options: [eitaa, bale, telegram]
+        default: eitaa
+      channel:
+        description: Public channel username
+        default: eitaa_faq
+        required: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare project
+        run: |
+          unzip -q Rasad-PHP-MySQL-v2-fixed.zip
+          cp config.example.php config.php
+      - name: Check PHP syntax and offline tests
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/parsers.php
+          php tests/import.php
+      - name: Test database installation
+        run: |
+          sudo systemctl start mysql
+          sudo mysql -e 'CREATE DATABASE rasad_test'
+          sudo mysql -e "CREATE USER 'rasad'@'localhost' IDENTIFIED BY 'local-test-only'"
+          sudo mysql -e "GRANT ALL ON rasad_test.* TO 'rasad'@'localhost'"
+          sed -i 's/YOUR_DATABASE_USER/rasad/g;s/YOUR_DATABASE_PASSWORD/local-test-only/g;s/YOUR_DATABASE/rasad_test/g' config.php
+          php console.php install
+          php console.php install
+      - name: Read public channel
+        env:
+          PLATFORM: ${{ inputs.platform || 'eitaa' }}
+          CHANNEL: ${{ inputs.channel || 'eitaa_faq' }}
+        run: |
+          php console.php probe "$PLATFORM" "$CHANNEL" > "$RUNNER_TEMP/probe.json"
+          jq -e '{count, sample_count:(.sample|length)} | select(.count > 0 and .sample_count > 0)' "$RUNNER_TEMP/probe.json"
