@@ -41,7 +41,11 @@ jobs:
           sed -i 's/YOUR_DATABASE_USER/rasad/g;s/YOUR_DATABASE_PASSWORD/local-test-only/g;s/YOUR_DATABASE/rasad_test/g' config.php
           php console.php install
           php console.php install
+          mysql -urasad -plocal-test-only rasad_test -e "INSERT INTO rm_source(platform,locator,label) VALUES ('eitaa','eitaa_faq','sample')"
           php console.php cron
+          saved=$(mysql -urasad -plocal-test-only rasad_test -N -e "SELECT COUNT(*) FROM rm_post")
+          echo "Saved posts: $saved"
+          test "$saved" -gt 0
       - name: Read public channel
         if: ${{ !cancelled() }}
         env:
